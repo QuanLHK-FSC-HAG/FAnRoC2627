@@ -3,7 +3,7 @@
    + nav của bản export (giữ nguyên). */
 (function () {
   'use strict';
-  var ORDER = ["tong-quan", "khong-khi", "lap-doi", "robotics", "drone", "giai-thuong", "cktq", "hoi-dap", "the-le-ho", "moc-chinh"];
+  var ORDER = ["tong-quan", "khong-khi", "lap-doi", "robotics", "tai-ve", "drone", "giai-thuong", "cktq", "hoi-dap", "the-le-ho", "moc-chinh"];
   var main = document.querySelector('main.wrap');
   if (main && window.FANROC_SECTIONS) {
     main.innerHTML = ORDER.map(function (id) {

@@ -21,7 +21,7 @@ from pathlib import Path
 
 BLOB_RE = re.compile(r"data:application/octet-stream;base64,[A-Za-z0-9+/=]+")
 EXPECTED_SECTIONS = [
-    "tong-quan", "khong-khi", "lap-doi", "robotics", "drone",
+    "tong-quan", "khong-khi", "lap-doi", "robotics", "tai-ve", "drone",
     "giai-thuong", "cktq", "hoi-dap", "the-le-ho", "moc-chinh",
 ]
 EXPECTED_TABLES = 8

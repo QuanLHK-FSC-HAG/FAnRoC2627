@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 EXPECTED_SECTIONS = [
-    "tong-quan", "khong-khi", "lap-doi", "robotics", "drone",
+    "tong-quan", "khong-khi", "lap-doi", "robotics", "tai-ve", "drone",
     "giai-thuong", "cktq", "hoi-dap", "the-le-ho", "moc-chinh",
 ]
 # Số bảng trong bản export hiện tại (kiểm chứng ở verify.py).
@@ -81,10 +81,10 @@ vòng cơ sở và suất dự CKTQ (chủ đề CYAN FLAMES — Thanh Hỏa).
 └── README.md
 ```
 
-Nội dung 10 section (đúng thứ tự bản export): Tổng quan, Không khí sự kiện
-mùa 1, Nguyên tắc lập đội, Robotics, Drone Soccer, Giải thưởng vòng cơ sở,
-Suất dự CKTQ, Hỏi – đáp nhanh, Thể lệ & tài liệu tham khảo của HO, Mốc chính
-— 8 bảng. Ảnh (mùa 1, thiết bị, linh
+Nội dung 11 section (đúng thứ tự bản export): Tổng quan, Không khí sự kiện
+mùa 1, Nguyên tắc lập đội, Robotics, Tải về — ThingBot FanRoc Game, Drone
+Soccer, Giải thưởng vòng cơ sở, Suất dự CKTQ, Hỏi – đáp nhanh, Thể lệ & tài
+liệu tham khảo của HO, Mốc chính — 8 bảng. Ảnh (mùa 1, thiết bị, linh
 vật) được nhúng base64 trực tiếp trong từng section. Link đăng ký đội là
 Google Form (nút "Đăng ký đội ngay" ở hero). File Word kế hoạch gốc KHÔNG
 còn nhúng trong webapp (mục Thuật ngữ đã gỡ khỏi không gian ngày 26/11/2026);
@@ -119,7 +119,7 @@ python3 tools/split.py <file-export.html> .
 python3 tools/verify.py <file-export.html> .
 ```
 
-Kiểm chứng: `node --check` mọi file JS; đủ 10 section đúng thứ tự, đủ
+Kiểm chứng: `node --check` mọi file JS; đủ 11 section đúng thứ tự, đủ
 8 bảng, số dòng mỗi bảng khớp bản export; mọi file < 3,5 MiB.
 """
 

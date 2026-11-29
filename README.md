@@ -2,7 +2,7 @@
 
 Webapp tĩnh (HTML + CSS + JS, không có bước build) của Không gian quản lý
 nội bộ FAnRoC 2026–2027 — FSC Hậu Giang: thể lệ, lịch trình, số đội, giải
-vòng cơ sở, thiết bị và quy trình vòng cơ sở (chủ đề CYAN FLAMES — Thanh Hỏa).
+vòng cơ sở và suất dự CKTQ (chủ đề CYAN FLAMES — Thanh Hỏa).
 
 > **Lưu hành nội bộ.** Tài liệu này chỉ dùng trong BTC cơ sở FSC Hậu Giang,
 > không dùng truyền thông.
@@ -23,10 +23,10 @@ vòng cơ sở, thiết bị và quy trình vòng cơ sở (chủ đề CYAN FLA
 └── README.md
 ```
 
-Nội dung 13 section (đúng thứ tự bản export): Tổng quan, Không khí sự kiện
+Nội dung 10 section (đúng thứ tự bản export): Tổng quan, Không khí sự kiện
 mùa 1, Nguyên tắc lập đội, Robotics, Drone Soccer, Giải thưởng vòng cơ sở,
-Suất dự CKTQ, Hỏi – đáp nhanh, Thể lệ & tài liệu tham khảo của HO, Mốc chính,
-Phân công nhân sự, Kinh phí, Thiết bị — 10 bảng. Ảnh (mùa 1, thiết bị, linh
+Suất dự CKTQ, Hỏi – đáp nhanh, Thể lệ & tài liệu tham khảo của HO, Mốc chính
+— 8 bảng. Ảnh (mùa 1, thiết bị, linh
 vật) được nhúng base64 trực tiếp trong từng section. Link đăng ký đội là
 Google Form (nút "Đăng ký đội ngay" ở hero). File Word kế hoạch gốc KHÔNG
 còn nhúng trong webapp (mục Thuật ngữ đã gỡ khỏi không gian ngày 26/11/2026);
@@ -61,5 +61,5 @@ python3 tools/split.py <file-export.html> .
 python3 tools/verify.py <file-export.html> .
 ```
 
-Kiểm chứng: `node --check` mọi file JS; đủ 13 section đúng thứ tự, đủ
-10 bảng, số dòng mỗi bảng khớp bản export; mọi file < 3,5 MiB.
+Kiểm chứng: `node --check` mọi file JS; đủ 10 section đúng thứ tự, đủ
+8 bảng, số dòng mỗi bảng khớp bản export; mọi file < 3,5 MiB.

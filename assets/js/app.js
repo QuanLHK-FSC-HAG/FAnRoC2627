@@ -3,7 +3,7 @@
    + nav của bản export (giữ nguyên). */
 (function () {
   'use strict';
-  var ORDER = ["tong-quan", "khong-khi", "lap-doi", "robotics", "drone", "giai-thuong", "cktq", "hoi-dap", "the-le-ho", "moc-chinh", "nhan-su", "kinh-phi", "thiet-bi"];
+  var ORDER = ["tong-quan", "khong-khi", "lap-doi", "robotics", "drone", "giai-thuong", "cktq", "hoi-dap", "the-le-ho", "moc-chinh"];
   var main = document.querySelector('main.wrap');
   if (main && window.FANROC_SECTIONS) {
     main.innerHTML = ORDER.map(function (id) {
@@ -33,6 +33,6 @@
     });
   },{rootMargin:'-30% 0px -60% 0px'});
   secs.forEach(function(s){obs.observe(s);});
-  ['giai-thuong','thiet-bi','cktq'].forEach(function(id){var el=document.getElementById(id); if(el) obs.observe(el);});
+  ['giai-thuong','cktq'].forEach(function(id){var el=document.getElementById(id); if(el) obs.observe(el);});
 })();
 

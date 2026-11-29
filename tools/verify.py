@@ -7,7 +7,7 @@ Kiểm tra:
 1. node --check mọi file JS.
 2. Nội dung main tái tạo từ data/sections/*.js (đúng thứ tự) khớp 100% với
    phần main của bản export (sau khi chuẩn hoá blob .docx về href="").
-3. Đủ 9 section đúng thứ tự, đủ 11 bảng, số dòng <tr> mỗi bảng khớp export.
+3. Đủ 10 section đúng thứ tự, đủ 8 bảng, số dòng <tr> mỗi bảng khớp export.
 4. Blob .docx trong data/files/ke-hoach-docx.js giống hệt blob trong export.
 5. Mọi file < 3,5 MiB.
 """
@@ -23,9 +23,8 @@ BLOB_RE = re.compile(r"data:application/octet-stream;base64,[A-Za-z0-9+/=]+")
 EXPECTED_SECTIONS = [
     "tong-quan", "khong-khi", "lap-doi", "robotics", "drone",
     "giai-thuong", "cktq", "hoi-dap", "the-le-ho", "moc-chinh",
-    "nhan-su", "kinh-phi", "thiet-bi",
 ]
-EXPECTED_TABLES = 10
+EXPECTED_TABLES = 8
 LIMIT = 3_670_016  # 3,5 MiB
 
 

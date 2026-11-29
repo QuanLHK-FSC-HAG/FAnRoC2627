@@ -1,22 +1,14 @@
 /* FAnRoC 2627 — Không gian quản lý nội bộ BTC (webapp tĩnh, không có bước build).
-   Lắp các section từ data/sections/*.js vào <main>, khôi phục link tải file
-   Word gốc, rồi chạy logic tìm kiếm + nav của bản export (giữ nguyên). */
+   Lắp các section từ data/sections/*.js vào <main>, rồi chạy logic tìm kiếm
+   + nav của bản export (giữ nguyên). */
 (function () {
   'use strict';
-  var ORDER = ["tong-quan", "moc-chinh", "robotics", "drone", "giai-thuong", "thiet-bi", "quy-trinh", "cktq", "thuat-ngu"];
+  var ORDER = ["tong-quan", "khong-khi", "lap-doi", "robotics", "drone", "giai-thuong", "cktq", "hoi-dap", "the-le-ho", "moc-chinh", "nhan-su", "kinh-phi", "thiet-bi"];
   var main = document.querySelector('main.wrap');
   if (main && window.FANROC_SECTIONS) {
     main.innerHTML = ORDER.map(function (id) {
       return window.FANROC_SECTIONS[id] || '';
     }).join('');
-  }
-  /* File Word gốc (.docx) nhúng base64 1 lần duy nhất tại
-     data/files/ke-hoach-docx.js; cả 2 nút tải (hero + mục Thuật ngữ) dùng
-     chung chuỗi này — DOM render ra giống hệt bản export. */
-  if (window.FANROC_DOCX) {
-    document.querySelectorAll('a[download]').forEach(function (a) {
-      a.href = window.FANROC_DOCX;
-    });
   }
 })();
 
@@ -41,6 +33,6 @@
     });
   },{rootMargin:'-30% 0px -60% 0px'});
   secs.forEach(function(s){obs.observe(s);});
-  ['giai-thuong','thiet-bi','quy-trinh','cktq','thuat-ngu'].forEach(function(id){var el=document.getElementById(id); if(el) obs.observe(el);});
+  ['giai-thuong','thiet-bi','cktq'].forEach(function(id){var el=document.getElementById(id); if(el) obs.observe(el);});
 })();
 

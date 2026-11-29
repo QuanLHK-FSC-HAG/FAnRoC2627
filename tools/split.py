@@ -32,15 +32,18 @@ import sys
 from pathlib import Path
 
 EXPECTED_SECTIONS = [
-    "tong-quan", "moc-chinh", "robotics", "drone", "giai-thuong",
-    "thiet-bi", "quy-trinh", "cktq", "thuat-ngu",
+    "tong-quan", "khong-khi", "lap-doi", "robotics", "drone",
+    "giai-thuong", "cktq", "hoi-dap", "the-le-ho", "moc-chinh",
+    "nhan-su", "kinh-phi", "thiet-bi",
 ]
+# Số bảng trong bản export hiện tại (kiểm chứng ở verify.py).
+EXPECTED_TABLES = 10
 
 BLOB_RE = re.compile(r"data:application/octet-stream;base64,[A-Za-z0-9+/=]+")
 
 APP_JS_TEMPLATE = """/* FAnRoC 2627 — Không gian quản lý nội bộ BTC (webapp tĩnh, không có bước build).
-   Lắp các section từ data/sections/*.js vào <main>, khôi phục link tải file
-   Word gốc, rồi chạy logic tìm kiếm + nav của bản export (giữ nguyên). */
+   Lắp các section từ data/sections/*.js vào <main>, rồi chạy logic tìm kiếm
+   + nav của bản export (giữ nguyên). */
 (function () {
   'use strict';
   var ORDER = __ORDER_JSON__;
@@ -49,14 +52,6 @@ APP_JS_TEMPLATE = """/* FAnRoC 2627 — Không gian quản lý nội bộ BTC (w
     main.innerHTML = ORDER.map(function (id) {
       return window.FANROC_SECTIONS[id] || '';
     }).join('');
-  }
-  /* File Word gốc (.docx) nhúng base64 1 lần duy nhất tại
-     data/files/ke-hoach-docx.js; cả 2 nút tải (hero + mục Thuật ngữ) dùng
-     chung chuỗi này — DOM render ra giống hệt bản export. */
-  if (window.FANROC_DOCX) {
-    document.querySelectorAll('a[download]').forEach(function (a) {
-      a.href = window.FANROC_DOCX;
-    });
   }
 })();
 __ORIGINAL_SCRIPT__
@@ -69,9 +64,7 @@ nội bộ FAnRoC 2026–2027 — FSC Hậu Giang: thể lệ, lịch trình, s�
 vòng cơ sở, thiết bị và quy trình vòng cơ sở (chủ đề CYAN FLAMES — Thanh Hỏa).
 
 > **Lưu hành nội bộ.** Tài liệu này chỉ dùng trong BTC cơ sở FSC Hậu Giang,
-> không dùng truyền thông. File Word gốc
-> `FAnRoC_2026-2027_Ke_hoach_to_chuc_noi_bo.docx` được nhúng sẵn trong
-> webapp (nút "Tải file Word gốc (.docx)" ở đầu trang và ở mục Thuật ngữ).
+> không dùng truyền thông.
 
 ## Cấu trúc
 
@@ -79,9 +72,8 @@ vòng cơ sở, thiết bị và quy trình vòng cơ sở (chủ đề CYAN FLA
 ├── index.html            # Shell: hero, nav, <main> (section lắp bằng JS), footer
 ├── assets/
 │   ├── css/style.css     # Toàn bộ CSS từ bản export
-│   └── js/app.js         # Lắp section, khôi phục link tải .docx, tìm kiếm + nav
+│   └── js/app.js         # Lắp section, tìm kiếm + nav
 ├── data/
-│   ├── files/ke-hoach-docx.js   # File Word gốc, nhúng base64 1 lần duy nhất
 │   └── sections/*.js     # Mỗi section một file (HTML dưới dạng chuỗi JS)
 ├── tools/
 │   ├── split.py          # Tách bản export mới thành cấu trúc này
@@ -90,11 +82,14 @@ vòng cơ sở, thiết bị và quy trình vòng cơ sở (chủ đề CYAN FLA
 └── README.md
 ```
 
-Nội dung 9 section (đúng thứ tự bản export): Tổng quan, Mốc chính, Robotics,
-Drone Soccer, Giải cơ sở, Thiết bị, Quy trình, Tóm tắt CKTQ, Thuật ngữ —
-11 bảng. File Word gốc chỉ lưu 1 lần (trong bản export nó bị nhúng 2 lần
-giống hệt nhau) nên repo nhẹ hơn bản export ~2,8 MB; trang render ra
-giống hệt bản export.
+Nội dung 13 section (đúng thứ tự bản export): Tổng quan, Không khí sự kiện
+mùa 1, Nguyên tắc lập đội, Robotics, Drone Soccer, Giải thưởng vòng cơ sở,
+Suất dự CKTQ, Hỏi – đáp nhanh, Thể lệ & tài liệu tham khảo của HO, Mốc chính,
+Phân công nhân sự, Kinh phí, Thiết bị — 10 bảng. Ảnh (mùa 1, thiết bị, linh
+vật) được nhúng base64 trực tiếp trong từng section. Link đăng ký đội là
+Google Form (nút "Đăng ký đội ngay" ở hero). File Word kế hoạch gốc KHÔNG
+còn nhúng trong webapp (mục Thuật ngữ đã gỡ khỏi không gian ngày 26/11/2026);
+BTC đối chiếu bằng file .docx lưu trên Drive.
 
 ## Deploy lên Vercel
 
@@ -102,6 +97,7 @@ giống hệt bản export.
 2. Framework Preset: **Other** (không chọn framework nào).
 3. Build Command: để trống; Output Directory: để trống (thư mục gốc).
 4. Deploy. Vercel cấp link `*.vercel.app`; có thể gắn tên miền riêng sau.
+   Vercel tự deploy lại mỗi khi có commit mới lên repo.
 
 ## Chạy local
 
@@ -124,8 +120,8 @@ python3 tools/split.py <file-export.html> .
 python3 tools/verify.py <file-export.html> .
 ```
 
-Kiểm chứng: `node --check` mọi file JS; đủ 9 section đúng thứ tự, đủ
-11 bảng, số dòng mỗi bảng khớp bản export; mọi file < 3,5 MiB.
+Kiểm chứng: `node --check` mọi file JS; đủ 13 section đúng thứ tự, đủ
+10 bảng, số dòng mỗi bảng khớp bản export; mọi file < 3,5 MiB.
 """
 
 
@@ -142,22 +138,25 @@ def main() -> None:
     repo = Path(sys.argv[2])
     html = export_path.read_text(encoding="utf-8")
 
-    # --- 1. Kiểm tra các blob base64 của file .docx: phải giống hệt nhau ---
+    # --- 1. Blob base64 của file .docx (nếu có): phải giống hệt nhau ---
+    # Từ 26/11/2026 không gian đã gỡ mục Thuật ngữ nên bản export không còn
+    # nhúng file .docx — khi đó bỏ qua bước này, không tạo ke-hoach-docx.js.
     blobs = BLOB_RE.findall(html)
-    if not blobs:
-        print("LỖI: không tìm thấy link base64 file .docx trong bản export.")
-        sys.exit(1)
-    md5s = {hashlib.md5(b.encode()).hexdigest() for b in blobs}
-    if len(md5s) != 1:
-        print(f"LỖI: bản export có {len(blobs)} blob base64 KHÁC nhau "
-              f"({len(md5s)} md5) — không dedupe được, dừng lại.")
-        sys.exit(1)
-    blob = blobs[0]
-    print(f"Blob .docx: {len(blobs)} lần nhúng, giống hệt nhau "
-          f"(md5 {md5s.pop()}, {len(blob.encode()):,} byte) -> lưu 1 lần.")
-
-    # Bỏ blob khỏi HTML, để lại href="" (app.js gán lại lúc chạy).
-    html_nb = html.replace(blob, "")
+    blob = None
+    if blobs:
+        md5s = {hashlib.md5(b.encode()).hexdigest() for b in blobs}
+        if len(md5s) != 1:
+            print(f"LỖI: bản export có {len(blobs)} blob base64 KHÁC nhau "
+                  f"({len(md5s)} md5) — không dedupe được, dừng lại.")
+            sys.exit(1)
+        blob = blobs[0]
+        print(f"Blob .docx: {len(blobs)} lần nhúng, giống hệt nhau "
+              f"(md5 {md5s.pop()}, {len(blob.encode()):,} byte) -> lưu 1 lần.")
+        # Bỏ blob khỏi HTML, để lại href="" (app.js gán lại lúc chạy).
+        html_nb = html.replace(blob, "")
+    else:
+        html_nb = html
+        print("Không có blob .docx trong bản export — bỏ qua ke-hoach-docx.js.")
 
     # --- 2. CSS ---
     m_style = re.search(r"<style>(.*?)</style>", html_nb, re.S)
@@ -206,18 +205,21 @@ def main() -> None:
             encoding="utf-8")
         print(f"  {sid}: {len(chunk.encode()):,} byte -> {out.relative_to(repo)}")
 
-    # --- 6. File .docx nhúng 1 lần ---
-    docx_js = (repo / "data/files/ke-hoach-docx.js")
-    docx_js.write_text(
-        "// File Word gốc FAnRoC_2026-2027_Ke_hoach_to_chuc_noi_bo.docx, "
-        "nhúng base64 1 lần duy nhất.\n"
-        "// Trong bản export, file này bị nhúng 2 lần giống hệt nhau (nút tải "
-        "ở hero + card \"Tài liệu gốc\" ở mục Thuật ngữ); cả 2 nút đều dùng "
-        "chung chuỗi này, app.js gán vào href lúc chạy.\n"
-        f"window.FANROC_DOCX = {js_string(blob)};\n",
-        encoding="utf-8")
-    print(f"  ke-hoach-docx.js: {len(blob.encode()) + 22:,} byte "
-          f"(blob {len(blob.encode()):,} byte)")
+    # --- 6. File .docx nhúng 1 lần (chỉ khi export có blob) ---
+    if blob is not None:
+        docx_js = (repo / "data/files/ke-hoach-docx.js")
+        docx_js.write_text(
+            "// File Word gốc FAnRoC_2026-2027_Ke_hoach_to_chuc_noi_bo.docx, "
+            "nhúng base64 1 lần duy nhất.\n"
+            "// Trong bản export, file này bị nhúng 2 lần giống hệt nhau (nút tải "
+            "ở hero + card \"Tài liệu gốc\" ở mục Thuật ngữ); cả 2 nút đều dùng "
+            "chung chuỗi này, app.js gán vào href lúc chạy.\n"
+            f"window.FANROC_DOCX = {js_string(blob)};\n",
+            encoding="utf-8")
+        print(f"  ke-hoach-docx.js: {len(blob.encode()) + 22:,} byte "
+              f"(blob {len(blob.encode()):,} byte)")
+    else:
+        print("  ke-hoach-docx.js: bỏ qua (không có blob trong export).")
 
     # --- 7. index.html: shell ---
     head_end = html_nb.find("</head>") + len("</head>")
@@ -232,7 +234,8 @@ def main() -> None:
     tail = html_nb[last_sec_end:]
     tail = re.sub(r"<script>.*?</script>", "", tail, flags=re.S, count=1)
     script_tags = "\n".join(
-        ['<script src="data/files/ke-hoach-docx.js"></script>'] +
+        (['<script src="data/files/ke-hoach-docx.js"></script>']
+         if blob is not None else []) +
         [f'<script src="data/sections/{sid}.js"></script>' for sid in sec_ids] +
         ['<script src="assets/js/app.js"></script>'])
     tail = tail.replace("</body>", script_tags + "\n</body>")

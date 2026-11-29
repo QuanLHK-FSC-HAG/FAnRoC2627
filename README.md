@@ -5,9 +5,7 @@ nội bộ FAnRoC 2026–2027 — FSC Hậu Giang: thể lệ, lịch trình, s�
 vòng cơ sở, thiết bị và quy trình vòng cơ sở (chủ đề CYAN FLAMES — Thanh Hỏa).
 
 > **Lưu hành nội bộ.** Tài liệu này chỉ dùng trong BTC cơ sở FSC Hậu Giang,
-> không dùng truyền thông. File Word gốc
-> `FAnRoC_2026-2027_Ke_hoach_to_chuc_noi_bo.docx` được nhúng sẵn trong
-> webapp (nút "Tải file Word gốc (.docx)" ở đầu trang và ở mục Thuật ngữ).
+> không dùng truyền thông.
 
 ## Cấu trúc
 
@@ -15,9 +13,8 @@ vòng cơ sở, thiết bị và quy trình vòng cơ sở (chủ đề CYAN FLA
 ├── index.html            # Shell: hero, nav, <main> (section lắp bằng JS), footer
 ├── assets/
 │   ├── css/style.css     # Toàn bộ CSS từ bản export
-│   └── js/app.js         # Lắp section, khôi phục link tải .docx, tìm kiếm + nav
+│   └── js/app.js         # Lắp section, tìm kiếm + nav
 ├── data/
-│   ├── files/ke-hoach-docx.js   # File Word gốc, nhúng base64 1 lần duy nhất
 │   └── sections/*.js     # Mỗi section một file (HTML dưới dạng chuỗi JS)
 ├── tools/
 │   ├── split.py          # Tách bản export mới thành cấu trúc này
@@ -26,11 +23,14 @@ vòng cơ sở, thiết bị và quy trình vòng cơ sở (chủ đề CYAN FLA
 └── README.md
 ```
 
-Nội dung 9 section (đúng thứ tự bản export): Tổng quan, Mốc chính, Robotics,
-Drone Soccer, Giải cơ sở, Thiết bị, Quy trình, Tóm tắt CKTQ, Thuật ngữ —
-11 bảng. File Word gốc chỉ lưu 1 lần (trong bản export nó bị nhúng 2 lần
-giống hệt nhau) nên repo nhẹ hơn bản export ~2,8 MB; trang render ra
-giống hệt bản export.
+Nội dung 13 section (đúng thứ tự bản export): Tổng quan, Không khí sự kiện
+mùa 1, Nguyên tắc lập đội, Robotics, Drone Soccer, Giải thưởng vòng cơ sở,
+Suất dự CKTQ, Hỏi – đáp nhanh, Thể lệ & tài liệu tham khảo của HO, Mốc chính,
+Phân công nhân sự, Kinh phí, Thiết bị — 10 bảng. Ảnh (mùa 1, thiết bị, linh
+vật) được nhúng base64 trực tiếp trong từng section. Link đăng ký đội là
+Google Form (nút "Đăng ký đội ngay" ở hero). File Word kế hoạch gốc KHÔNG
+còn nhúng trong webapp (mục Thuật ngữ đã gỡ khỏi không gian ngày 26/11/2026);
+BTC đối chiếu bằng file .docx lưu trên Drive.
 
 ## Deploy lên Vercel
 
@@ -38,6 +38,7 @@ giống hệt bản export.
 2. Framework Preset: **Other** (không chọn framework nào).
 3. Build Command: để trống; Output Directory: để trống (thư mục gốc).
 4. Deploy. Vercel cấp link `*.vercel.app`; có thể gắn tên miền riêng sau.
+   Vercel tự deploy lại mỗi khi có commit mới lên repo.
 
 ## Chạy local
 
@@ -60,5 +61,5 @@ python3 tools/split.py <file-export.html> .
 python3 tools/verify.py <file-export.html> .
 ```
 
-Kiểm chứng: `node --check` mọi file JS; đủ 9 section đúng thứ tự, đủ
-11 bảng, số dòng mỗi bảng khớp bản export; mọi file < 3,5 MiB.
+Kiểm chứng: `node --check` mọi file JS; đủ 13 section đúng thứ tự, đủ
+10 bảng, số dòng mỗi bảng khớp bản export; mọi file < 3,5 MiB.

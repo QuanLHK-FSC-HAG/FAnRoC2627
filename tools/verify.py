@@ -21,9 +21,11 @@ from pathlib import Path
 
 BLOB_RE = re.compile(r"data:application/octet-stream;base64,[A-Za-z0-9+/=]+")
 EXPECTED_SECTIONS = [
-    "tong-quan", "moc-chinh", "robotics", "drone", "giai-thuong",
-    "thiet-bi", "quy-trinh", "cktq", "thuat-ngu",
+    "tong-quan", "khong-khi", "lap-doi", "robotics", "drone",
+    "giai-thuong", "cktq", "hoi-dap", "the-le-ho", "moc-chinh",
+    "nhan-su", "kinh-phi", "thiet-bi",
 ]
+EXPECTED_TABLES = 10
 LIMIT = 3_670_016  # 3,5 MiB
 
 
@@ -49,23 +51,31 @@ def main():
             fail(f"node --check {f}: {r.stderr.strip()}")
     ok.append(f"node --check: {len(js_files)} file JS hợp lệ")
 
-    # 2. Blob trong export và trong data file
+    # 2. Blob trong export và trong data file (nếu export có blob .docx;
+    #    từ 26/11/2026 không gian đã gỡ mục Thuật ngữ nên export không còn blob)
     blobs = BLOB_RE.findall(export)
-    assert len(blobs) == 2 and len({hashlib.md5(b.encode()).hexdigest()
-                                     for b in blobs}) == 1
-    blob = blobs[0]
-    docx_js = (repo / "data/files/ke-hoach-docx.js").read_text(encoding="utf-8")
-    m = re.search(r'window\.FANROC_DOCX = (".*");\s*$', docx_js, re.S)
-    assert m, "không tìm thấy window.FANROC_DOCX"
-    stored = json.loads(m.group(1))
-    if stored != blob:
-        fail("blob .docx trong data/files/ke-hoach-docx.js KHÁC blob trong export")
-    ok.append(f"blob .docx khớp export (md5 "
-              f"{hashlib.md5(blob.encode()).hexdigest()}, {len(blob.encode()):,} byte)")
+    if blobs:
+        assert len(blobs) == 2 and len({hashlib.md5(b.encode()).hexdigest()
+                                         for b in blobs}) == 1
+        blob = blobs[0]
+        docx_js = (repo / "data/files/ke-hoach-docx.js").read_text(encoding="utf-8")
+        m = re.search(r'window\.FANROC_DOCX = (".*");\s*$', docx_js, re.S)
+        assert m, "không tìm thấy window.FANROC_DOCX"
+        stored = json.loads(m.group(1))
+        if stored != blob:
+            fail("blob .docx trong data/files/ke-hoach-docx.js KHÁC blob trong export")
+        ok.append(f"blob .docx khớp export (md5 "
+                  f"{hashlib.md5(blob.encode()).hexdigest()}, {len(blob.encode()):,} byte)")
+        export_nb = export.replace(blob, "")
+    else:
+        blob = None
+        export_nb = export
+        if (repo / "data/files/ke-hoach-docx.js").exists():
+            fail("export không có blob .docx nhưng repo còn data/files/ke-hoach-docx.js")
+        ok.append("không có blob .docx trong export; repo cũng không có ke-hoach-docx.js")
 
     # 3. Tái tạo nội dung main từ data files, so với export
-    #    (export chuẩn hoá: blob -> "" trong href)
-    export_nb = export.replace(blob, "")
+    #    (export chuẩn hoá: blob -> "" trong href, nếu có blob)
     exp_main_start = export_nb.find('<main class="wrap">') + len('<main class="wrap">')
     exp_main_end = export_nb.find("</main>")
     exp_main = export_nb[exp_main_start:exp_main_end]
@@ -95,13 +105,15 @@ def main():
         fail(f"section sai thứ tự: {sec_ids}")
     exp_tables = re.findall(r"<table[^>]*>(.*?)</table>", export_nb, re.S)
     got_tables = re.findall(r"<table[^>]*>(.*?)</table>", rebuilt, re.S)
-    if len(got_tables) != len(exp_tables) != 11:
-        fail(f"số bảng: export {len(exp_tables)}, rebuild {len(got_tables)} (cần 11)")
+    if len(got_tables) != len(exp_tables) != EXPECTED_TABLES:
+        fail(f"số bảng: export {len(exp_tables)}, rebuild {len(got_tables)} "
+             f"(cần {EXPECTED_TABLES})")
     for i, (e, g) in enumerate(zip(exp_tables, got_tables), 1):
         if e.count("<tr") != g.count("<tr"):
             fail(f"bảng {i}: export {e.count('<tr')} dòng, "
                  f"rebuild {g.count('<tr')} dòng")
-    ok.append(f"9 section đúng thứ tự; 11 bảng, số dòng mỗi bảng khớp export "
+    ok.append(f"{len(EXPECTED_SECTIONS)} section đúng thứ tự; "
+              f"{EXPECTED_TABLES} bảng, số dòng mỗi bảng khớp export "
               f"({[t.count('<tr') for t in got_tables]})")
 
     # 5. Kích thước file
@@ -119,14 +131,12 @@ def main():
     # 6. index.html nạp đủ script theo đúng thứ tự
     index = (repo / "index.html").read_text(encoding="utf-8")
     srcs = re.findall(r'<script src="([^"]+)"></script>', index)
-    want = (["data/files/ke-hoach-docx.js"] +
+    want = ((["data/files/ke-hoach-docx.js"] if blob is not None else []) +
             [f"data/sections/{s}.js" for s in EXPECTED_SECTIONS] +
             ["assets/js/app.js"])
     if srcs != want:
         fail(f"thẻ <script> trong index.html sai: {srcs}")
-    if 'href="" download' not in index:
-        fail("index.html thiếu anchor tải .docx (href=\"\" download)")
-    ok.append("index.html nạp đủ 11 script đúng thứ tự; anchor tải .docx có mặt")
+    ok.append(f"index.html nạp đủ {len(want)} script đúng thứ tự")
 
     print("VERIFY OK:")
     for line in ok:

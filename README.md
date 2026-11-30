@@ -26,11 +26,14 @@ vòng cơ sở và suất dự CKTQ (chủ đề CYAN FLAMES — Thanh Hỏa).
 Nội dung 11 section (đúng thứ tự bản export): Tổng quan, Không khí sự kiện
 mùa 1, Nguyên tắc lập đội, Robotics, Tải về — ThingBot FanRoc Game, Drone
 Soccer, Giải thưởng vòng cơ sở, Suất dự CKTQ, Hỏi – đáp nhanh, Thể lệ & tài
-liệu tham khảo của HO, Mốc chính — 8 bảng. Ảnh (mùa 1, thiết bị, linh
-vật) được nhúng base64 trực tiếp trong từng section. Link đăng ký đội là
-Google Form (nút "Đăng ký đội ngay" ở hero). File Word kế hoạch gốc KHÔNG
-còn nhúng trong webapp (mục Thuật ngữ đã gỡ khỏi không gian ngày 26/11/2026);
-BTC đối chiếu bằng file .docx lưu trên Drive.
+liệu tham khảo của HO, Mốc chính — 8 bảng. Ảnh được nhúng base64 trực tiếp
+trong từng section; nếu một section quá lớn (chuỗi JSON >= 3,5 MiB, ví dụ
+mục Robotics có 9 slide tóm tắt yêu cầu) thì chuỗi được tách thành nhiều
+file phần `data/sections/<id>.js`, `<id>-2.js`, ... (nối lại đúng chuỗi
+gốc khi nạp) vì file nhị phân không đẩy được qua connector GitHub. Link
+đăng ký đội là Google Form (nút "Đăng ký đội ngay" ở hero). File Word kế
+hoạch gốc KHÔNG còn nhúng trong webapp (mục Thuật ngữ đã gỡ khỏi không
+gian ngày 26/11/2026); BTC đối chiếu bằng file .docx lưu trên Drive.
 
 ## Deploy lên Vercel
 

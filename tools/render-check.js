@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /* Kiểm chứng render thật của webapp FAnRoC2627 bằng jsdom:
    nạp index.html + toàn bộ script, rồi kiểm tra DOM render ra.
-   Dùng: node tools/render-check.js [thu-muc-repo] */
+   Dùng: node tools/render-check.js [thu-muc-repo]
+   Cập nhật 30/11/2026 theo cấu trúc hiện tại: 11 section, 8 bảng, không
+   còn file .docx nhúng (mục Thuật ngữ đã gỡ 26/11/2026). */
 const fs = require('fs');
 const path = require('path');
 const { JSDOM, VirtualConsole } = require('/tmp/jsdom-test/node_modules/jsdom');
@@ -14,7 +16,15 @@ html = html.replace(/<link[^>]*fonts\.googleapis\.com[^>]*>/g, '');
 
 const errors = [];
 const vc = new VirtualConsole();
-vc.on('jsdomError', (e) => errors.push('jsdomError: ' + (e.detail && e.detail.stack || e.message)));
+// Lọc nhiễu riêng của jsdom (không phải lỗi của trang): API chưa implement
+// (canvas/media), lỗi nạp tài nguyên iframe (responseStart) và matchMedia
+// trong iframe nhúng (trang chính luôn gọi matchMedia có guard).
+const JSDOM_NOISE = ['Not implemented', 'responseStart', 'matchMedia'];
+vc.on('jsdomError', (e) => {
+  const msg = e.detail && e.detail.stack || e.message || '';
+  if (JSDOM_NOISE.some((n) => msg.includes(n))) return;
+  errors.push('jsdomError: ' + msg);
+});
 vc.on('error', (...a) => errors.push('console.error: ' + a.join(' ')));
 
 const dom = new JSDOM(html, {
@@ -29,6 +39,17 @@ const dom = new JSDOM(html, {
       unobserve() {}
       disconnect() {}
     };
+    // jsdom không có matchMedia / requestAnimationFrame / SVG geometry:
+    // stub đủ để script infographic chạy không lỗi (không assert vị trí).
+    // Trong jsdom, <path> chỉ là SVGElement thuần (không có SVGPathElement).
+    window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
+    window.requestAnimationFrame = (cb) => setTimeout(() => cb(Date.now()), 16);
+    const svgProto = (window.SVGPathElement && window.SVGPathElement.prototype)
+      || (window.SVGGeometryElement && window.SVGGeometryElement.prototype)
+      || (window.SVGElement && window.SVGElement.prototype)
+      || window.Element.prototype;
+    svgProto.getTotalLength = function () { return 1000; };
+    svgProto.getPointAtLength = function () { return { x: 0, y: 0 }; };
   },
 });
 
@@ -39,38 +60,27 @@ dom.window.addEventListener('load', () => {
     const d = dom.window.document;
     const ok = [];
     try {
+      const EXPECTED = ['tong-quan', 'khong-khi', 'lap-doi', 'robotics', 'tai-ve', 'drone', 'giai-thuong', 'cktq', 'hoi-dap', 'the-le-ho', 'moc-chinh'];
       // 1. Sections trong <main>
       const secs = [...d.querySelectorAll('main.wrap > section')].map((s) => s.id);
-      const want = ['tong-quan', 'moc-chinh', 'robotics', 'drone', 'giai-thuong', 'thiet-bi', 'quy-trinh', 'cktq', 'thuat-ngu'];
-      if (JSON.stringify(secs) !== JSON.stringify(want)) fail('section trong main sai: ' + JSON.stringify(secs));
-      ok.push('9 section trong <main>, đúng thứ tự: ' + secs.join(', '));
+      if (JSON.stringify(secs) !== JSON.stringify(EXPECTED)) fail('section trong main sai: ' + JSON.stringify(secs));
+      ok.push('11 section trong <main>, đúng thứ tự: ' + secs.join(', '));
 
       // 2. Bảng + số dòng
       const tables = [...d.querySelectorAll('table')];
-      if (tables.length !== 11) fail('số bảng: ' + tables.length);
+      if (tables.length !== 8) fail('số bảng: ' + tables.length);
       const rows = tables.map((t) => t.querySelectorAll('tr').length);
-      const wantRows = [3, 7, 4, 4, 9, 7, 6, 20, 21, 25, 7];
+      const wantRows = [3, 6, 4, 4, 7, 7, 8, 7];
       if (JSON.stringify(rows) !== JSON.stringify(wantRows)) fail('số dòng/bảng sai: ' + JSON.stringify(rows));
-      ok.push('11 bảng, số dòng mỗi bảng khớp export: [' + rows.join(', ') + ']');
+      ok.push('8 bảng, số dòng mỗi bảng khớp export: [' + rows.join(', ') + ']');
 
-      // 3. Hai nút tải .docx: href là blob đầy đủ, giống nhau
-      const crypto = require('crypto');
-      const dls = [...d.querySelectorAll('a[download]')];
-      if (dls.length !== 2) fail('số nút tải .docx: ' + dls.length);
-      const hrefs = dls.map((a) => a.getAttribute('href'));
-      const md5s = hrefs.map((h) => crypto.createHash('md5').update(h).digest('hex'));
-      if (md5s[0] !== md5s[1]) fail('2 nút tải có href khác nhau');
-      if (!hrefs[0].startsWith('data:application/octet-stream;base64,UEsDB')) fail('href tải không phải file .docx base64');
-      ok.push('2 nút tải .docx có href đầy đủ, giống nhau (md5 ' + md5s[0] + ', ' + hrefs[0].length.toLocaleString('en-US') + ' ký tự)');
-
-      // 4. Nav: 9 link anchor đúng section (thứ tự nav trong bản export:
-      //    cktq đứng trước thiet-bi, khác thứ tự section — giữ nguyên)
+      // 3. Nav: 11 link anchor đúng section, đúng thứ tự
       const navHrefs = [...d.querySelectorAll('.nav a')].map((a) => a.getAttribute('href'));
-      const wantNav = ['#tong-quan', '#moc-chinh', '#robotics', '#drone', '#giai-thuong', '#cktq', '#thiet-bi', '#quy-trinh', '#thuat-ngu'];
+      const wantNav = EXPECTED.map((id) => '#' + id);
       if (JSON.stringify(navHrefs) !== JSON.stringify(wantNav)) fail('nav sai: ' + JSON.stringify(navHrefs));
-      ok.push('nav đủ 9 link anchor đúng section (đúng thứ tự bản export)');
+      ok.push('nav đủ 11 link anchor đúng section (đúng thứ tự)');
 
-      // 5. Tìm kiếm: gõ "robotics" chỉ còn section chứa từ đó; xoá thì hiện lại hết
+      // 4. Tìm kiếm: gõ "robotics" chỉ còn section chứa từ đó; xoá thì hiện lại hết
       const q = d.getElementById('q');
       q.value = 'robotics';
       q.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
@@ -80,14 +90,31 @@ dom.window.addEventListener('load', () => {
       q.value = '';
       q.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
       if (d.querySelectorAll('section.hidden-by-search').length !== 0) fail('xoá tìm kiếm không hiện lại hết');
-      ok.push('tìm kiếm hoạt động: gõ "robotics" còn ' + visible.length + ' section hiện (' + visible.join(', ') + '), xoá thì hiện lại đủ 9');
+      ok.push('tìm kiếm hoạt động: gõ "robotics" còn ' + visible.length + ' section hiện (' + visible.join(', ') + '), xoá thì hiện lại đủ 11');
 
-      // 6. Hero + footer
+      // 5. Hero + footer
       const h1 = d.querySelector('.hero h1');
       if (!h1 || !h1.textContent.includes('FAnRoC')) fail('thiếu tiêu đề hero');
       const footer = d.querySelector('footer');
       if (!footer || !footer.textContent.includes('CYAN FLAMES')) fail('thiếu footer');
       ok.push('hero + footer đầy đủ');
+
+      // 6. Trình xem slide trực tiếp trong mục Robotics: 9 ảnh, chuyển slide được
+      const stage = d.getElementById('svStage');
+      if (!stage) fail('thiếu trình xem slide #svStage');
+      const imgs = stage.querySelectorAll('img');
+      if (imgs.length !== 9) fail('số ảnh slide: ' + imgs.length);
+      const count = d.getElementById('svCount');
+      if (!count || count.textContent.trim() !== 'Slide 1 / 9') fail('svCount ban đầu sai: ' + (count && count.textContent));
+      d.getElementById('svNext').dispatchEvent(new dom.window.Event('click', { bubbles: true }));
+      if (d.getElementById('svCount').textContent.trim() !== 'Slide 2 / 9') fail('bấm Tiếp không sang slide 2');
+      ok.push('trình xem slide: 9 ảnh, bấm Tiếp sang Slide 2 / 9');
+
+      // 7. Băng cảnh báo bắt buộc đọc luật + link giả lập Drone
+      if (!d.querySelector('.law-warn')) fail('thiếu băng cảnh báo .law-warn');
+      const stem = [...d.querySelectorAll('a')].find((a) => (a.getAttribute('href') || '').includes('stemdrone.vn/dashboard'));
+      if (!stem) fail('thiếu link giả lập Drone stemdrone.vn/dashboard');
+      ok.push('băng cảnh báo đọc luật + link giả lập Drone có mặt');
 
       if (errors.length) fail('lỗi JS/console khi render: ' + errors.slice(0, 3).join(' | '));
       ok.push('không có lỗi JS/console khi render');

@@ -5,9 +5,10 @@
 
 Kiểm tra:
 1. node --check mọi file JS.
-2. Nội dung main tái tạo từ data/sections/*.js (đúng thứ tự) khớp 100% với
-   phần main của bản export (sau khi chuẩn hoá blob .docx về href="").
-3. Đủ 10 section đúng thứ tự, đủ 8 bảng, số dòng <tr> mỗi bảng khớp export.
+2. Nội dung main tái tạo từ data/sections/*.js (đúng thứ tự, gồm cả các
+   file phần `<id>-2.js`... nối bằng `+=`) khớp 100% với phần main của
+   bản export (sau khi chuẩn hoá blob .docx về href="").
+3. Đủ 11 section đúng thứ tự, đủ 8 bảng, số dòng <tr> mỗi bảng khớp export.
 4. Blob .docx trong data/files/ke-hoach-docx.js giống hệt blob trong export.
 5. Mọi file < 3,5 MiB.
 """
@@ -26,6 +27,25 @@ EXPECTED_SECTIONS = [
 ]
 EXPECTED_TABLES = 8
 LIMIT = 3_670_016  # 3,5 MiB
+
+
+def section_text(repo, sid):
+    """Đọc HTML của section: file chính + các file phần `-2.js`, `-3.js`
+    (toán tử `=` rồi `+=`), nối lại đúng chuỗi gốc."""
+    dec = json.JSONDecoder()
+    parts = []
+    files = [repo / f"data/sections/{sid}.js"]
+    n = 2
+    while (repo / f"data/sections/{sid}-{n}.js").exists():
+        files.append(repo / f"data/sections/{sid}-{n}.js")
+        n += 1
+    for f in files:
+        txt = f.read_text(encoding="utf-8")
+        m = re.search(rf'window\.FANROC_SECTIONS\["{sid}"\] \+?= ', txt)
+        assert m, f"không tìm thấy gán section trong {f}"
+        val, _ = dec.raw_decode(txt, m.end())
+        parts.append(val)
+    return "".join(parts)
 
 
 def fail(msg):
@@ -84,11 +104,7 @@ def main():
         f = repo / f"data/sections/{sid}.js"
         if not f.exists():
             fail(f"thiếu file data/sections/{sid}.js")
-        txt = f.read_text(encoding="utf-8")
-        m = re.search(rf'window\.FANROC_SECTIONS\["{sid}"\] = (".*");\s*$',
-                      txt, re.S)
-        assert m, f"không parse được {f}"
-        rebuilt += json.loads(m.group(1))
+        rebuilt += section_text(repo, sid)
     if rebuilt != exp_main:
         # Chênh lệch ở đâu (in tối đa 300 ký tự quanh điểm khác đầu tiên)
         i = next((k for k, (a, b) in enumerate(zip(rebuilt, exp_main))
@@ -130,9 +146,15 @@ def main():
     # 6. index.html nạp đủ script theo đúng thứ tự
     index = (repo / "index.html").read_text(encoding="utf-8")
     srcs = re.findall(r'<script src="([^"]+)"></script>', index)
+    sec_scripts = []
+    for s in EXPECTED_SECTIONS:
+        sec_scripts.append(f"data/sections/{s}.js")
+        n = 2
+        while (repo / f"data/sections/{s}-{n}.js").exists():
+            sec_scripts.append(f"data/sections/{s}-{n}.js")
+            n += 1
     want = ((["data/files/ke-hoach-docx.js"] if blob is not None else []) +
-            [f"data/sections/{s}.js" for s in EXPECTED_SECTIONS] +
-            ["assets/js/app.js"])
+            sec_scripts + ["assets/js/app.js"])
     if srcs != want:
         fail(f"thẻ <script> trong index.html sai: {srcs}")
     ok.append(f"index.html nạp đủ {len(want)} script đúng thứ tự")

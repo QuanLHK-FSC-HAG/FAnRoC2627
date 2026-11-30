@@ -22,7 +22,13 @@ Nguyên tắc:
   assets/js/app.js (chạy sau khi các section đã được lắp vào trang).
 
 Giới hạn đẩy GitHub (theo kỹ năng thoc-fschag-webapp): mỗi file < 3,5 MiB,
-mỗi lần đẩy <= ~3,5 MiB, chỉ file UTF-8, không file nhị phân.
+mỗi lần đẩy <= ~3,5 MiB, chỉ file UTF-8, không file nhị phân. Ảnh vẫn
+nhúng base64 trực tiếp trong section (không tách file ảnh riêng — file
+nhị phân không đẩy được qua connector GitHub); nếu chuỗi JSON của một
+section vượt 3,5 MiB thì tách thành nhiều file phần
+`<id>.js`, `<id>-2.js`, ... (phần đầu `= "..."`, các phần sau `+= "..."`,
+điểm cắt nằm giữa run base64 dài nên không phá escape), nối lại đúng
+chuỗi gốc khi nạp.
 """
 
 import hashlib
@@ -37,6 +43,12 @@ EXPECTED_SECTIONS = [
 ]
 # Số bảng trong bản export hiện tại (kiểm chứng ở verify.py).
 EXPECTED_TABLES = 8
+
+# Giới hạn đẩy GitHub: mỗi file < 3,5 MiB.
+LIMIT = 3_670_016
+# Mỗi phần của chuỗi JSON section tối đa ~2,8 MB (để file .js còn dư biên
+# dưới giới hạn 3,5 MiB sau khi cộng header/comment).
+PART_MAX = 2_800_000
 
 BLOB_RE = re.compile(r"data:application/octet-stream;base64,[A-Za-z0-9+/=]+")
 
@@ -84,11 +96,14 @@ vòng cơ sở và suất dự CKTQ (chủ đề CYAN FLAMES — Thanh Hỏa).
 Nội dung 11 section (đúng thứ tự bản export): Tổng quan, Không khí sự kiện
 mùa 1, Nguyên tắc lập đội, Robotics, Tải về — ThingBot FanRoc Game, Drone
 Soccer, Giải thưởng vòng cơ sở, Suất dự CKTQ, Hỏi – đáp nhanh, Thể lệ & tài
-liệu tham khảo của HO, Mốc chính — 8 bảng. Ảnh (mùa 1, thiết bị, linh
-vật) được nhúng base64 trực tiếp trong từng section. Link đăng ký đội là
-Google Form (nút "Đăng ký đội ngay" ở hero). File Word kế hoạch gốc KHÔNG
-còn nhúng trong webapp (mục Thuật ngữ đã gỡ khỏi không gian ngày 26/11/2026);
-BTC đối chiếu bằng file .docx lưu trên Drive.
+liệu tham khảo của HO, Mốc chính — 8 bảng. Ảnh được nhúng base64 trực tiếp
+trong từng section; nếu một section quá lớn (chuỗi JSON >= 3,5 MiB, ví dụ
+mục Robotics có 9 slide tóm tắt yêu cầu) thì chuỗi được tách thành nhiều
+file phần `data/sections/<id>.js`, `<id>-2.js`, ... (nối lại đúng chuỗi
+gốc khi nạp) vì file nhị phân không đẩy được qua connector GitHub. Link
+đăng ký đội là Google Form (nút "Đăng ký đội ngay" ở hero). File Word kế
+hoạch gốc KHÔNG còn nhúng trong webapp (mục Thuật ngữ đã gỡ khỏi không
+gian ngày 26/11/2026); BTC đối chiếu bằng file .docx lưu trên Drive.
 
 ## Deploy lên Vercel
 
@@ -129,6 +144,71 @@ def js_string(text: str) -> str:
     return json.dumps(text, ensure_ascii=False)
 
 
+def safe_cut(s: str, target: int) -> int:
+    """Tìm vị trí cắt chuỗi JSON (đã bỏ dấu ngoặc kép ngoài) gần `target`
+    sao cho không cắt giữa một escape sequence. Escape dài nhất là
+    \\uXXXX (6 ký tự) nên chỉ cần 6 ký tự trước điểm cắt không chứa
+    backslash. Các run base64 dài (ảnh nhúng) thỏa điều kiện này."""
+    for d in range(0, 20000):
+        for i in (target + d, target - d):
+            if 0 < i < len(s) and "\\" not in s[max(0, i - 6):i]:
+                return i
+    raise ValueError("không tìm được điểm cắt an toàn")
+
+
+def write_section_files(repo: Path, sid: str, chunk: str) -> list:
+    """Ghi section thành 1 hoặc nhiều file .js, trả về danh sách đường
+    dẫn tương đối theo thứ tự nạp.
+
+    Chuỗi JSON của section thường < 3,5 MiB thì ghi 1 file
+    `window.FANROC_SECTIONS["<sid>"] = "<...>";`. Nếu vượt, tách chuỗi
+    thành nhiều phần: file đầu `= "<p1>"`, các file sau `+= "<p2>"`, ...
+    Điểm cắt nằm giữa run base64 dài nên không phá escape; nối lại cho
+    đúng chuỗi gốc. File phần k tên `<sid>-<k>.js` (k>=2). File phần cũ
+    thừa (do export mới ngắn lại) được xóa trước.
+    """
+    sec_dir = repo / "data/sections"
+    for old in sec_dir.glob(f"{sid}-*.js"):
+        old.unlink()
+    js = js_string(chunk)
+    header = (
+        f"// FAnRoC 2627 — section \"{sid}\" "
+        f"(tách từ bản export của không gian; nội dung giữ nguyên)\n"
+        f"window.FANROC_SECTIONS = window.FANROC_SECTIONS || {{}};\n")
+    if len((header + f"window.FANROC_SECTIONS[{json.dumps(sid)}] = {js};\n").encode()) < LIMIT:
+        (sec_dir / f"{sid}.js").write_text(
+            header + f"window.FANROC_SECTIONS[{json.dumps(sid)}] = {js};\n",
+            encoding="utf-8")
+        return [f"data/sections/{sid}.js"]
+    inner = js[1:-1]  # nội dung JSON đã escape sẵn (\" \\n ...) — các phần
+    # cắt ra chỉ việc bọc lại trong dấu ngoặc kép, KHÔNG json.dumps nữa
+    # (dumps lại sẽ escape kép thành \\" \\\\n và làm hỏng chuỗi).
+    nbytes = len(inner.encode())
+    nparts = (nbytes + PART_MAX - 1) // PART_MAX
+    while True:
+        cuts = [0]
+        for k in range(1, nparts):
+            cuts.append(safe_cut(inner, k * len(inner) // nparts))
+        cuts.append(len(inner))
+        parts = [inner[cuts[k]:cuts[k + 1]] for k in range(nparts)]
+        if all(len((header + f"window.FANROC_SECTIONS[{json.dumps(sid)}] "
+                    f"{'=' if k == 0 else '+='} "
+                    f"\"{p}\";\n").encode()) < LIMIT
+               for k, p in enumerate(parts)):
+            break
+        nparts += 1
+    paths = []
+    for k, p in enumerate(parts):
+        op = "=" if k == 0 else "+="
+        name = f"{sid}.js" if k == 0 else f"{sid}-{k + 1}.js"
+        (sec_dir / name).write_text(
+            header + f"window.FANROC_SECTIONS[{json.dumps(sid)}] {op} "
+            f"\"{p}\";\n",
+            encoding="utf-8")
+        paths.append(f"data/sections/{name}")
+    return paths
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         print("Dùng: python3 tools/split.py <file-export.html> <thu-muc-repo>")
@@ -165,12 +245,17 @@ def main() -> None:
     (repo / "assets/css/style.css").write_text(css, encoding="utf-8")
     print(f"CSS: {len(css.encode()):,} byte -> assets/css/style.css")
 
-    # --- 3. Script gốc (tìm kiếm + nav), giữ nguyên verbatim ---
-    m_script = re.search(r"<script>(.*?)</script>", html_nb, re.S)
-    assert m_script, "không tìm thấy khối <script>"
-    # Chỉ lấy NỘI DUNG bên trong <script> (bản thân nó đã là một IIFE);
-    # thẻ <script> không được đưa vào file .js.
-    orig_script = m_script.group(1)
+    # --- 3. Script gốc, giữ nguyên verbatim ---
+    # Bản export có thể có NHIỀU khối <script> (ví dụ: hoạt hoạ infographic
+    # trong section Tổng quan + tìm kiếm/nav/trình xem slide ở cuối trang).
+    # Lấy TẤT CẢ theo đúng thứ tự xuất hiện; chỉ lấy NỘI DUNG bên trong
+    # <script> (bản thân nó đã là IIFE); thẻ <script> không được đưa vào
+    # file .js. (Lỗi cũ: chỉ lấy khối đầu nên logic tìm kiếm/nav/slide
+    # viewer bị rơi mất khỏi repo ở commit 0184f921.)
+    orig_scripts = re.findall(r"<script>(.*?)</script>", html_nb, re.S)
+    assert orig_scripts, "không tìm thấy khối <script>"
+    orig_script = "\n".join(s for s in orig_scripts)
+    print(f"Script gốc: {len(orig_scripts)} khối -> assets/js/app.js")
 
     # --- 4. Thứ tự section ---
     sec_ids = re.findall(r'<section[^>]*id="([^"]+)"', html_nb)
@@ -183,6 +268,7 @@ def main() -> None:
     main_open_end = html_nb.find('<main class="wrap">') + len('<main class="wrap">')
     (repo / "data/sections").mkdir(parents=True, exist_ok=True)
     (repo / "data/files").mkdir(parents=True, exist_ok=True)
+    section_scripts = []
     for i, (sid, start) in enumerate(sec_positions):
         prev_end = main_open_end if i == 0 else html_nb.find(
             "</section>", sec_positions[i - 1][1]) + len("</section>")
@@ -194,15 +280,9 @@ def main() -> None:
         chunk = html_nb[prev_end:end]
         assert chunk.lstrip().startswith("<!--") or i == 0, sid
         assert chunk.rstrip().endswith("</section>"), sid
-        out = (repo / f"data/sections/{sid}.js")
-        out.write_text(
-            f"// FAnRoC 2627 — section \"{sid}\" "
-            f"(tách từ bản export của không gian; nội dung giữ nguyên)\n"
-            f"window.FANROC_SECTIONS = window.FANROC_SECTIONS || {{}};\n"
-            f"window.FANROC_SECTIONS[{json.dumps(sid)}] = "
-            f"{js_string(chunk)};\n",
-            encoding="utf-8")
-        print(f"  {sid}: {len(chunk.encode()):,} byte -> {out.relative_to(repo)}")
+        paths = write_section_files(repo, sid, chunk)
+        section_scripts.extend(paths)
+        print(f"  {sid}: {len(chunk.encode()):,} byte -> {', '.join(paths)}")
 
     # --- 6. File .docx nhúng 1 lần (chỉ khi export có blob) ---
     if blob is not None:
@@ -228,14 +308,15 @@ def main() -> None:
                   head, flags=re.S, count=1)
     body_open = html_nb[html_nb.find("<body>"):
                         html_nb.find('<main class="wrap">') + len('<main class="wrap">')]
-    # Phần sau section cuối: </main> + footer (bỏ script gốc, thay bằng thẻ script)
+    # Phần sau section cuối: </main> + footer (bỏ HẾT script gốc trong tail —
+    # chúng đã được gom vào assets/js/app.js — thay bằng thẻ script)
     last_sec_end = html_nb.find("</section>", sec_positions[-1][1]) + len("</section>")
     tail = html_nb[last_sec_end:]
-    tail = re.sub(r"<script>.*?</script>", "", tail, flags=re.S, count=1)
+    tail = re.sub(r"<script>.*?</script>", "", tail, flags=re.S)
     script_tags = "\n".join(
         (['<script src="data/files/ke-hoach-docx.js"></script>']
          if blob is not None else []) +
-        [f'<script src="data/sections/{sid}.js"></script>' for sid in sec_ids] +
+        [f'<script src="{p}"></script>' for p in section_scripts] +
         ['<script src="assets/js/app.js"></script>'])
     tail = tail.replace("</body>", script_tags + "\n</body>")
     index_html = head + "\n" + body_open + tail
